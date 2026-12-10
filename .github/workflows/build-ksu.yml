@@ -55,24 +55,6 @@ jobs:
           grep -q 'drivers/kernelsu/Kconfig' kernel/drivers/Kconfig || echo 'source "drivers/kernelsu/Kconfig"' >> kernel/drivers/Kconfig
           grep -q 'kernelsu/' kernel/drivers/Makefile || echo 'obj-$(CONFIG_KSU) += kernelsu/' >> kernel/drivers/Makefile
 
-      - name: drop broken elliptic module
-        run: |
-          exec > >(tee -a "$GITHUB_WORKSPACE/full.log") 2>&1
-          set -e
-          python3 - <<'PY'
-          import glob
-          hits = []
-          for p in glob.glob('kernel/techpack/audio/asoc/Makefile'):
-              s = open(p).read()
-              o = s
-              s = s.replace('obj-y += elliptic/', 'obj-n += elliptic/')
-              s = s.replace('apr_elliptic.o', '')
-              if s != o:
-                  open(p, 'w').write(s)
-                  hits.append(p)
-          print('patched:', hits)
-          PY
-
       - name: configure
         run: |
           exec > >(tee -a "$GITHUB_WORKSPACE/full.log") 2>&1
@@ -92,7 +74,7 @@ jobs:
           sed -i 's/^CONFIG_DEBUG_INFO=y/# CONFIG_DEBUG_INFO is not set/' out/.config || true
           $M olddefconfig 2>&1 | tail -5
           echo '=== critical symbols ==='
-          grep -E '^CONFIG_(KSU|KPROBES|KPROBE_EVENTS|LOCALVERSION|SMP|PREEMPT|MODVERSIONS|MODULE_UNLOAD|PSTORE|PSTORE_RAM|MEMCG|PSI|COMPAT_VDSO|MSM_ULTRASOUND|QDSP6V2|SND_SOC_QDSP6V2|QCA_CLD_WLAN|PANIC_ON_SSR_NOTIF_TIMEOUT|SETUP_SSR_NOTIF_TIMEOUTS|OKL4_GUEST|MODULE_SIG_FORCE)=' out/.config || true
+          grep -E '^CONFIG_(KSU|KPROBES|KPROBE_EVENTS|LOCALVERSION|SMP|PREEMPT|MODVERSIONS|MODULE_UNLOAD|PSTORE|PSTORE_RAM|MEMCG|PSI|COMPAT_VDSO|MSM_ULTRASOUND|SND_SOC_QDSP6V2|QCA_CLD_WLAN)=' out/.config || true
           grep -E '^# CONFIG_(MODULE_SIG_FORCE|OKL4_GUEST|PANIC_ON_SSR_NOTIF_TIMEOUT|SETUP_SSR_NOTIF_TIMEOUTS) is not set' out/.config || true
 
       - name: build kernel
