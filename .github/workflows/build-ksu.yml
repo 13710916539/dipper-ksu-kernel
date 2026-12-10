@@ -50,8 +50,25 @@ jobs:
           ls kernel/drivers/kernelsu/Kconfig
           grep -q 'drivers/kernelsu/Kconfig' kernel/drivers/Kconfig || echo 'source "drivers/kernelsu/Kconfig"' >> kernel/drivers/Kconfig
           grep -q 'kernelsu/' kernel/drivers/Makefile || echo 'obj-$(CONFIG_KSU) += kernelsu/' >> kernel/drivers/Makefile
-          echo '--- elliptic lines in asoc Makefile ---'
-          grep -n 'elliptic' kernel/techpack/audio/asoc/Makefile || true
+
+      - name: drop broken elliptic module
+        run: |
+          exec > >(tee -a "$GITHUB_WORKSPACE/full.log") 2>&1
+          set -e
+          python3 - <<'PY'
+          import glob, os
+          hits = []
+          for p in glob.glob('kernel/techpack/audio/asoc/Makefile') + glob.glob('kernel/techpack/audio/asoc/**/Makefile', recursive=True):
+              s = open(p).read()
+              o = s
+              s = s.replace('obj-y += elliptic/', 'obj-n += elliptic/')
+              s = s.replace('apr_elliptic.o', '')
+              if s != o:
+                  open(p, 'w').write(s)
+                  hits.append(p)
+          print('patched:', hits)
+          print(open('kernel/techpack/audio/asoc/Makefile').read())
+          PY
 
       - name: configure
         run: |
@@ -66,7 +83,7 @@ jobs:
           ARCH=arm64 CC=clang CROSS_COMPILE="$CC64" CROSS_COMPILE_ARM32="$CC32" \
             scripts/kconfig/merge_config.sh -O out -m out/.config arch/arm64/configs/vendor/xiaomi/dipper.config 2>&1 | tail -8
           ./scripts/config --file out/.config \
-            -e KSU -e KPROBES -e KPROBE_EVENTS -e HAVE_KPROBES -e MSM_ULTRASOUND 2>&1 | tail -5 || true
+            -e KSU -e KPROBES -e KPROBE_EVENTS -e HAVE_KPROBES -d MSM_ULTRASOUND 2>&1 | tail -5 || true
           sed -i 's/^CONFIG_LOCALVERSION=.*/CONFIG_LOCALVERSION="-perf-Z"/' out/.config || true
           sed -i 's/^CONFIG_LOCALVERSION_AUTO=.*/# CONFIG_LOCALVERSION_AUTO is not set/' out/.config || true
           sed -i 's/^CONFIG_DEBUG_INFO=y/# CONFIG_DEBUG_INFO is not set/' out/.config || true
