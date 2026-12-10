@@ -9,6 +9,8 @@ permissions:
 
 env:
   FULLLOG: ${{ github.workspace }}/full.log
+  CC64: ${{ github.workspace }}/tc/bin/aarch64-linux-android-
+  CC32: ${{ github.workspace }}/tc32/bin/arm-linux-androideabi-
 
 jobs:
   build:
@@ -38,9 +40,11 @@ jobs:
           mkdir -p KernelSU && tar -xzf ksu.tar.gz -C KernelSU --strip-components=1
           curl -sSL -o tc.tar.gz https://codeload.github.com/LineageOS/android_prebuilts_gcc_linux-x86_aarch64_aarch64-linux-android-4.9/tar.gz/refs/heads/lineage-19.1
           mkdir -p tc && tar -xzf tc.tar.gz -C tc --strip-components=1
-          chmod -R +x tc/bin || true
-          ./tc/bin/aarch64-linux-android-gcc --version | head -2 || echo COMPILER_FAIL
-          ls kernel/arch/arm64/configs/ | grep -i dipper || echo NO_DIPPER_CONFIG
+          curl -sSL -o tc32.tar.gz https://codeload.github.com/LineageOS/android_prebuilts_gcc_linux-x86_arm_arm-linux-androideabi-4.9/tar.gz/refs/heads/lineage-19.1
+          mkdir -p tc32 && tar -xzf tc32.tar.gz -C tc32 --strip-components=1
+          chmod -R +x tc/bin tc32/bin || true
+          ./tc/bin/aarch64-linux-android-gcc --version | head -2 || echo COMPILER64_FAIL
+          ./tc32/bin/arm-linux-androideabi-gcc --version | head -2 || echo COMPILER32_FAIL
 
       - name: integrate KernelSU
         run: |
@@ -50,34 +54,29 @@ jobs:
           ls kernel/drivers/kernelsu/Kconfig kernel/drivers/kernelsu/Makefile
           grep -q 'drivers/kernelsu/Kconfig' kernel/drivers/Kconfig || echo 'source "drivers/kernelsu/Kconfig"' >> kernel/drivers/Kconfig
           grep -q 'kernelsu/' kernel/drivers/Makefile || echo 'obj-$(CONFIG_KSU) += kernelsu/' >> kernel/drivers/Makefile
-          tail -3 kernel/drivers/Kconfig
-          tail -3 kernel/drivers/Makefile
 
       - name: configure
         run: |
           exec > >(tee -a "$FULLLOG") 2>&1
           set -e
           cd kernel
-          export CROSS_COMPILE="$PWD/../tc/bin/aarch64-linux-android-"
-          echo '=== make dipper_defconfig ==='
-          make O=out ARCH=arm64 CROSS_COMPILE="$CROSS_COMPILE" dipper_defconfig 2>&1 | tail -30
-          echo '=== scripts/config ==='
-          ./scripts/config --file out/.config -e KSU -e KPROBES -e KPROBE_EVENTS -e HAVE_KPROBES 2>&1 | tail -10 || echo SCRIPTS_CONFIG_WARN
+          make O=out ARCH=arm64 CROSS_COMPILE="$CC64" CROSS_COMPILE_ARM32="$CC32" dipper_defconfig 2>&1 | tail -20
+          ./scripts/config --file out/.config -e KSU -e KPROBES -e KPROBE_EVENTS -e HAVE_KPROBES 2>&1 | tail -5 || true
           sed -i 's/^CONFIG_LOCALVERSION=.*/CONFIG_LOCALVERSION="-perf-Z"/' out/.config || true
           sed -i 's/^CONFIG_LOCALVERSION_AUTO=.*/# CONFIG_LOCALVERSION_AUTO is not set/' out/.config || true
           sed -i 's/^CONFIG_DEBUG_INFO=y/# CONFIG_DEBUG_INFO is not set/' out/.config || true
-          echo '=== olddefconfig ==='
-          make O=out ARCH=arm64 CROSS_COMPILE="$CROSS_COMPILE" olddefconfig 2>&1 | tail -30
+          make O=out ARCH=arm64 CROSS_COMPILE="$CC64" CROSS_COMPILE_ARM32="$CC32" olddefconfig 2>&1 | tail -20
           echo '=== critical symbols ==='
           grep -E '^CONFIG_(KSU|KPROBES|KPROBE_EVENTS|HAVE_KPROBES|LOCALVERSION|SMP|PREEMPT|MODVERSIONS|MODULE_UNLOAD)=' out/.config || true
+          echo '=== smoke build (vmlinux prep) ==='
+          make O=out ARCH=arm64 CROSS_COMPILE="$CC64" CROSS_COMPILE_ARM32="$CC32" prepare 2>&1 | tail -15
 
       - name: build kernel
         run: |
           exec > >(tee -a "$FULLLOG") 2>&1
           set -o pipefail
           cd kernel
-          export CROSS_COMPILE="$PWD/../tc/bin/aarch64-linux-android-"
-          make O=out ARCH=arm64 CROSS_COMPILE="$CROSS_COMPILE" -j$(nproc) Image 2>&1 | tail -60
+          make O=out ARCH=arm64 CROSS_COMPILE="$CC64" CROSS_COMPILE_ARM32="$CC32" -j$(nproc) Image 2>&1 | tail -70
           ls -l out/arch/arm64/boot/Image
 
       - name: publish artifacts
