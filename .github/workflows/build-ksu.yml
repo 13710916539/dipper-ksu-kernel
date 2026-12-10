@@ -26,9 +26,11 @@ jobs:
 
       - name: fetch sources
         run: |
+          exec > >(tee -a "$GITHUB_WORKSPACE/full.log") 2>&1
           set -eo pipefail
-          curl -sSL -o k.tar.gz https://codeload.github.com/crdroidandroid/android_kernel_xiaomi_sdm845/tar.gz/refs/heads/12.1
+          curl -sSL -o k.tar.gz https://codeload.github.com/LineageOS/android_kernel_xiaomi_sdm845/tar.gz/refs/heads/lineage-19.1
           mkdir -p kernel && tar -xzf k.tar.gz -C kernel --strip-components=1
+          head -4 kernel/Makefile
           curl -sSL -o ksu.tar.gz https://codeload.github.com/tiann/KernelSU/tar.gz/refs/tags/v0.9.5
           mkdir -p KernelSU && tar -xzf ksu.tar.gz -C KernelSU --strip-components=1
           curl -sSL -o tc.tar.gz https://codeload.github.com/LineageOS/android_prebuilts_gcc_linux-x86_aarch64_aarch64-linux-android-4.9/tar.gz/refs/heads/lineage-19.1
@@ -39,19 +41,20 @@ jobs:
           mkdir -p clang && tar -xzf clang.tar.gz -C clang --strip-components=1
           chmod -R +x tc/bin tc32/bin clang/bin || true
           ./clang/bin/clang --version | head -2
-          ls clang/bin | head -5
-          du -sh clang
+          ls kernel/arch/arm64/configs/ | grep -i dipper
 
       - name: integrate KernelSU
         run: |
+          exec > >(tee -a "$GITHUB_WORKSPACE/full.log") 2>&1
           set -e
           cp -a KernelSU/kernel kernel/drivers/kernelsu
-          ls kernel/drivers/kernelsu/Kconfig kernel/drivers/kernelsu/Makefile
           grep -q 'drivers/kernelsu/Kconfig' kernel/drivers/Kconfig || echo 'source "drivers/kernelsu/Kconfig"' >> kernel/drivers/Kconfig
           grep -q 'kernelsu/' kernel/drivers/Makefile || echo 'obj-$(CONFIG_KSU) += kernelsu/' >> kernel/drivers/Makefile
+          tail -2 kernel/drivers/Kconfig
 
       - name: configure
         run: |
+          exec > >(tee -a "$GITHUB_WORKSPACE/full.log") 2>&1
           set -eo pipefail
           export PATH="$PWD/clang/bin:$PWD/tc/bin:$PWD/tc32/bin:$PATH"
           cd kernel
@@ -67,12 +70,10 @@ jobs:
             CROSS_COMPILE="$CC64" CROSS_COMPILE_ARM32="$CC32" olddefconfig 2>&1 | tail -15
           echo '=== critical symbols ==='
           grep -E '^CONFIG_(KSU|KPROBES|KPROBE_EVENTS|HAVE_KPROBES|LOCALVERSION|SMP|PREEMPT|MODVERSIONS|MODULE_UNLOAD)=' out/.config || true
-          echo '=== prepare smoke test ==='
-          make O=out ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- \
-            CROSS_COMPILE="$CC64" CROSS_COMPILE_ARM32="$CC32" prepare 2>&1 | tail -20
 
       - name: build kernel
         run: |
+          exec > >(tee -a "$GITHUB_WORKSPACE/full.log") 2>&1
           set -o pipefail
           export PATH="$PWD/clang/bin:$PWD/tc/bin:$PWD/tc32/bin:$PATH"
           cd kernel
@@ -80,8 +81,10 @@ jobs:
           CC32="$GITHUB_WORKSPACE/tc32/bin/arm-linux-androideabi-"
           make O=out ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- \
             CROSS_COMPILE="$CC64" CROSS_COMPILE_ARM32="$CC32" \
-            -j$(nproc) Image 2>&1 | tail -80
+            -j$(nproc) Image 2>&1 | tail -60
           ls -l out/arch/arm64/boot/Image
+          echo '=== version embedded ==='
+          strings out/arch/arm64/boot/Image | grep -m1 'Linux version 4.9' || true
 
       - name: publish artifacts
         if: always()
@@ -89,6 +92,7 @@ jobs:
           mkdir -p dist
           if [ -f kernel/out/arch/arm64/boot/Image ]; then cp kernel/out/arch/arm64/boot/Image dist/Image; else echo NOIMAGE > dist/NOIMAGE; fi
           cp kernel/out/.config dist/built.config 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE/full.log" dist/full.log 2>/dev/null || echo NOLOG > dist/full.log
           cd dist
           git init -b artifact
           git config user.name ksu-builder
