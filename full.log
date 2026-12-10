@@ -1,0 +1,171 @@
+VERSION = 4
+PATCHLEVEL = 9
+SUBLEVEL = 327
+Android (7284624, based on r416183b) clang version 12.0.5 (https://android.googlesource.com/toolchain/llvm-project c935d99d7cf2016289302412d708641d52d2f7ee)
+kernel/drivers/kernelsu/Kconfig
+24:$(eval KSU_VERSION=$(shell expr 10000 + $(KSU_GIT_VERSION) + 200))
+25:$(info -- KernelSU version: $(KSU_VERSION))
+26:ccflags-y += -DKSU_VERSION=$(KSU_VERSION)
+29:ccflags-y += -DKSU_VERSION=16
+70:ccflags-y += -DKSU_VERSION=11872
+  HOSTLD  scripts/kconfig/conf
+#
+# configuration written to .config
+#
+make[1]: Leaving directory '/home/runner/work/dipper-ksu-kernel/dipper-ksu-kernel/kernel/out'
+New value: CONFIG_MACH_XIAOMI_E1N=y
+
+#
+# merged configuration written to /home/runner/work/dipper-ksu-kernel/dipper-ksu-kernel/kernel/out/.config (needs make)
+#
+=== apply correction fragment ===
+New value: CONFIG_COMPAT_VDSO=y
+
+Value of CONFIG_LOCALVERSION is redefined by fragment /home/runner/work/dipper-ksu-kernel/dipper-ksu-kernel/fixups.config:
+Previous value: CONFIG_LOCALVERSION="-perf"
+New value: CONFIG_LOCALVERSION="-perf-Z-g991c5fe92961"
+
+Value of CONFIG_MEMCG is redefined by fragment /home/runner/work/dipper-ksu-kernel/dipper-ksu-kernel/fixups.config:
+Previous value: # CONFIG_MEMCG is not set
+New value: CONFIG_MEMCG=y
+
+Value of CONFIG_PSI is redefined by fragment /home/runner/work/dipper-ksu-kernel/dipper-ksu-kernel/fixups.config:
+Previous value: # CONFIG_PSI is not set
+New value: CONFIG_PSI=y
+
+Value of CONFIG_PSTORE is redefined by fragment /home/runner/work/dipper-ksu-kernel/dipper-ksu-kernel/fixups.config:
+Previous value: # CONFIG_PSTORE is not set
+New value: CONFIG_PSTORE=y
+
+Value of CONFIG_KPROBES is redefined by fragment /home/runner/work/dipper-ksu-kernel/dipper-ksu-kernel/fixups.config:
+Previous value: # CONFIG_KPROBES is not set
+New value: CONFIG_KPROBES=y
+
+#
+# merged configuration written to /home/runner/work/dipper-ksu-kernel/dipper-ksu-kernel/kernel/out/.config (needs make)
+#
+=== apply device-config corrections ===
+
+Value of CONFIG_VSERVICES_PROTOCOL_SERIAL_CLIENT is redefined by fragment /home/runner/work/dipper-ksu-kernel/dipper-ksu-kernel/corrections.config:
+Previous value: CONFIG_VSERVICES_PROTOCOL_SERIAL_CLIENT=y
+New value: # CONFIG_VSERVICES_PROTOCOL_SERIAL_CLIENT is not set
+
+Value of CONFIG_VSERVICES_PROTOCOL_SERIAL_SERVER is redefined by fragment /home/runner/work/dipper-ksu-kernel/dipper-ksu-kernel/corrections.config:
+Previous value: CONFIG_VSERVICES_PROTOCOL_SERIAL_SERVER=y
+New value: # CONFIG_VSERVICES_PROTOCOL_SERIAL_SERVER is not set
+
+Value of CONFIG_VSERVICES_SERIAL is redefined by fragment /home/runner/work/dipper-ksu-kernel/dipper-ksu-kernel/corrections.config:
+Previous value: CONFIG_VSERVICES_SERIAL=y
+New value: # CONFIG_VSERVICES_SERIAL is not set
+
+Value of CONFIG_VSERVICES_SERIAL_CLIENT is redefined by fragment /home/runner/work/dipper-ksu-kernel/dipper-ksu-kernel/corrections.config:
+Previous value: CONFIG_VSERVICES_SERIAL_CLIENT=y
+New value: # CONFIG_VSERVICES_SERIAL_CLIENT is not set
+
+Value of CONFIG_VSERVICES_SERIAL_SERVER is redefined by fragment /home/runner/work/dipper-ksu-kernel/dipper-ksu-kernel/corrections.config:
+Previous value: CONFIG_VSERVICES_SERIAL_SERVER=y
+New value: # CONFIG_VSERVICES_SERIAL_SERVER is not set
+
+Value of CONFIG_VSERVICES_SERVER is redefined by fragment /home/runner/work/dipper-ksu-kernel/dipper-ksu-kernel/corrections.config:
+Previous value: CONFIG_VSERVICES_SERVER=y
+New value: # CONFIG_VSERVICES_SERVER is not set
+
+Value of CONFIG_VT_CONSOLE is redefined by fragment /home/runner/work/dipper-ksu-kernel/dipper-ksu-kernel/corrections.config:
+Previous value: CONFIG_VT_CONSOLE=y
+New value: # CONFIG_VT_CONSOLE is not set
+
+Value of CONFIG_VT_CONSOLE_SLEEP is redefined by fragment /home/runner/work/dipper-ksu-kernel/dipper-ksu-kernel/corrections.config:
+Previous value: CONFIG_VT_CONSOLE_SLEEP=y
+New value: # CONFIG_VT_CONSOLE_SLEEP is not set
+
+Value of CONFIG_WANT_DEV_COREDUMP is redefined by fragment /home/runner/work/dipper-ksu-kernel/dipper-ksu-kernel/corrections.config:
+Previous value: CONFIG_WANT_DEV_COREDUMP=y
+New value: # CONFIG_WANT_DEV_COREDUMP is not set
+
+Value of CONFIG_WIL6210_DEBUGFS is redefined by fragment /home/runner/work/dipper-ksu-kernel/dipper-ksu-kernel/corrections.config:
+Previous value: CONFIG_WIL6210_DEBUGFS=y
+New value: # CONFIG_WIL6210_DEBUGFS is not set
+
+Value of CONFIG_WIL6210_ISR_COR is redefined by fragment /home/runner/work/dipper-ksu-kernel/dipper-ksu-kernel/corrections.config:
+Previous value: CONFIG_WIL6210_ISR_COR=y
+New value: # CONFIG_WIL6210_ISR_COR is not set
+
+Value of CONFIG_WIL6210_PLATFORM_MSM is redefined by fragment /home/runner/work/dipper-ksu-kernel/dipper-ksu-kernel/corrections.config:
+Previous value: CONFIG_WIL6210_PLATFORM_MSM=y
+New value: # CONFIG_WIL6210_PLATFORM_MSM is not set
+
+Value of CONFIG_WIL6210_WRITE_IOCTL is redefined by fragment /home/runner/work/dipper-ksu-kernel/dipper-ksu-kernel/corrections.config:
+Previous value: CONFIG_WIL6210_WRITE_IOCTL=y
+New value: # CONFIG_WIL6210_WRITE_IOCTL is not set
+
+Value of CONFIG_X509_CERTIFICATE_PARSER is redefined by fragment /home/runner/work/dipper-ksu-kernel/dipper-ksu-kernel/corrections.config:
+Previous value: CONFIG_X509_CERTIFICATE_PARSER=y
+New value: # CONFIG_X509_CERTIFICATE_PARSER is not set
+
+#
+# merged configuration written to /home/runner/work/dipper-ksu-kernel/dipper-ksu-kernel/kernel/out/.config (needs make)
+#
+scripts/kconfig/conf  --olddefconfig Kconfig
+#
+# configuration written to .config
+#
+make[1]: Leaving directory '/home/runner/work/dipper-ksu-kernel/dipper-ksu-kernel/kernel/out'
+=== critical symbols ===
+CONFIG_SMP=y
+CONFIG_LOCALVERSION="-perf-Z-g991c5fe92961"
+CONFIG_PSI=y
+CONFIG_MEMCG=y
+CONFIG_KPROBES=y
+CONFIG_MODULE_UNLOAD=y
+CONFIG_MODVERSIONS=y
+CONFIG_PREEMPT=y
+CONFIG_COMPAT_VDSO=y
+CONFIG_QCA_CLD_WLAN=y
+CONFIG_KSU=y
+CONFIG_PSTORE=y
+CONFIG_PSTORE_RAM=y
+CONFIG_SND_SOC_QDSP6V2=y
+# CONFIG_OKL4_GUEST is not set
+# CONFIG_SETUP_SSR_NOTIF_TIMEOUTS is not set
+  CC      drivers/staging/qcacld-3.0/../qca-wifi-host-cmn/target_if/scan/src/target_if_scan.o
+  CC      drivers/staging/qcacld-3.0/../qca-wifi-host-cmn/umac/cmn_services/utils/src/wlan_utility.o
+  CC      drivers/staging/qcacld-3.0/../qca-wifi-host-cmn/wlan_cfg/wlan_cfg.o
+  CC      drivers/staging/qcacld-3.0/../qca-wifi-host-cmn/spectral/core/spectral_offload.o
+  CC      drivers/staging/qcacld-3.0/../qca-wifi-host-cmn/spectral/core/spectral_common.o
+  CC      drivers/staging/qcacld-3.0/../qca-wifi-host-cmn/spectral/dispatcher/src/wlan_spectral_ucfg_api.o
+  CC      drivers/staging/qcacld-3.0/../qca-wifi-host-cmn/spectral/dispatcher/src/wlan_spectral_utils_api.o
+  CC      drivers/staging/qcacld-3.0/../qca-wifi-host-cmn/spectral/dispatcher/src/wlan_spectral_tgt_api.o
+  CC      drivers/staging/qcacld-3.0/../qca-wifi-host-cmn/os_if/linux/spectral/src/wlan_cfg80211_spectral.o
+  CC      drivers/staging/qcacld-3.0/../qca-wifi-host-cmn/os_if/linux/spectral/src/os_if_spectral_netlink.o
+  CC      drivers/staging/qcacld-3.0/../qca-wifi-host-cmn/target_if/spectral/target_if_spectral_netlink.o
+  CC      drivers/staging/qcacld-3.0/../qca-wifi-host-cmn/target_if/spectral/target_if_spectral_phyerr.o
+  CC      drivers/staging/qcacld-3.0/../qca-wifi-host-cmn/target_if/spectral/target_if_spectral.o
+  CC      drivers/staging/qcacld-3.0/../qca-wifi-host-cmn/target_if/spectral/target_if_spectral_sim.o
+  CC      drivers/staging/qcacld-3.0/../qca-wifi-host-cmn/umac/green_ap/core/src/wlan_green_ap_main.o
+  CC      drivers/staging/qcacld-3.0/../qca-wifi-host-cmn/umac/green_ap/dispatcher/src/wlan_green_ap_api.o
+  CC      drivers/staging/qcacld-3.0/../qca-wifi-host-cmn/umac/green_ap/dispatcher/src/wlan_green_ap_ucfg_api.o
+  CC      drivers/staging/qcacld-3.0/../qca-wifi-host-cmn/target_if/green_ap/src/target_if_green_ap.o
+  LD      drivers/staging/qcacld-3.0/wlan.o
+  LD      drivers/staging/qcacld-3.0/built-in.o
+  LD      drivers/staging/built-in.o
+  LD      drivers/built-in.o
+  GEN     .version
+  LD      vmlinux.o
+  MODPOST vmlinux.o
+WARNING: modpost: Found 2 section mismatch(es).
+To see full details build your kernel with:
+'make CONFIG_DEBUG_SECTION_MISMATCH=y'
+  CHK     include/generated/compile.h
+  UPD     include/generated/compile.h
+  CC      init/version.o
+  LD      init/built-in.o
+  KSYM    .tmp_kallsyms1.o
+  KSYM    .tmp_kallsyms2.o
+  LD      vmlinux
+  SORTEX  vmlinux
+  SYSMAP  System.map
+find: ‘arch/arm64/boot/dts/’: No such file or directory
+  OBJCOPY arch/arm64/boot/Image
+make[1]: Leaving directory '/home/runner/work/dipper-ksu-kernel/dipper-ksu-kernel/kernel/out'
+-rw-r--r-- 1 runner runner 39622680 Dec 10 05:04 out/arch/arm64/boot/Image
+Linux version 4.9.327-perf-Z-g991c5fe92961 (runner@runnervm986ps) (Android (7284624, based on r416183b) clang version 12.0.5 (https://android.googlesource.com/toolchain/llvm-project c935d99d7cf2016289302412d708641d52d2f7ee)) #1 SMP PREEMPT Thu Dec 10 05:04:19 UTC 2026
