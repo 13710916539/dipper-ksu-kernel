@@ -87,11 +87,13 @@ jobs:
           scripts/kconfig/merge_config.sh -O out -m out/.config arch/arm64/configs/vendor/xiaomi/dipper.config 2>&1 | tail -5
           echo '=== apply correction fragment ==='
           scripts/kconfig/merge_config.sh -O out -m out/.config "$GITHUB_WORKSPACE/fixups.config" 2>&1 | tail -25
+          echo '=== apply device-config corrections ==='
+          scripts/kconfig/merge_config.sh -O out -m out/.config "$GITHUB_WORKSPACE/corrections.config" 2>&1 | tail -60
           sed -i 's/^CONFIG_DEBUG_INFO=y/# CONFIG_DEBUG_INFO is not set/' out/.config || true
           $M olddefconfig 2>&1 | tail -5
           echo '=== critical symbols ==='
-          grep -E '^CONFIG_(KSU|KPROBES|KPROBE_EVENTS|LOCALVERSION|SMP|PREEMPT|MODVERSIONS|MODULE_UNLOAD|MODULE_SIG|OKL4_GUEST|PSTORE|PSTORE_RAM|MEMCG|PSI|COMPAT_VDSO|MSM_ULTRASOUND)=' out/.config || true
-          grep -E '^CONFIG_(MODULE_SIG_FORCE|OKL4_GUEST) is not set' out/.config || true
+          grep -E '^CONFIG_(KSU|KPROBES|KPROBE_EVENTS|LOCALVERSION|SMP|PREEMPT|MODVERSIONS|MODULE_UNLOAD|PSTORE|PSTORE_RAM|MEMCG|PSI|COMPAT_VDSO|MSM_ULTRASOUND|QDSP6V2|SND_SOC_QDSP6V2|QCA_CLD_WLAN|PANIC_ON_SSR_NOTIF_TIMEOUT|SETUP_SSR_NOTIF_TIMEOUTS|OKL4_GUEST|MODULE_SIG_FORCE)=' out/.config || true
+          grep -E '^# CONFIG_(MODULE_SIG_FORCE|OKL4_GUEST|PANIC_ON_SSR_NOTIF_TIMEOUT|SETUP_SSR_NOTIF_TIMEOUTS) is not set' out/.config || true
 
       - name: build kernel
         run: |
