@@ -1,0 +1,74 @@
+name: build-ksu
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bc bison flex libssl-dev libelf-dev build-essential python3 cpio rsync
+          nproc
+
+      - name: fetch sources
+        run: |
+          set -e
+          curl -sSL -o k.tar.gz https://codeload.github.com/crdroidandroid/android_kernel_xiaomi_sdm845/tar.gz/refs/heads/12.1
+          mkdir -p kernel && tar -xzf k.tar.gz -C kernel --strip-components=1
+          curl -sSL -o ksu.tar.gz https://codeload.github.com/tiann/KernelSU/tar.gz/refs/tags/v0.9.5
+          mkdir -p KernelSU && tar -xzf ksu.tar.gz -C KernelSU --strip-components=1
+          curl -sSL -o tc.tar.gz https://codeload.github.com/LineageOS/android_prebuilts_gcc_linux-x86_aarch64_aarch64-linux-android-4.9/tar.gz/refs/heads/lineage-19.1
+          mkdir -p tc && tar -xzf tc.tar.gz -C tc --strip-components=1
+          ./tc/bin/aarch64-linux-android-gcc --version | head -1
+
+      - name: integrate KernelSU
+        run: |
+          set -e
+          cd kernel
+          ln -sfn ../KernelSU/kernel drivers/kernelsu
+          echo 'source "drivers/kernelsu/Kconfig"' >> drivers/Kconfig
+          echo 'obj-$(CONFIG_KSU) += kernelsu/' >> drivers/Makefile
+
+      - name: configure
+        run: |
+          set -e
+          cd kernel
+          mkdir -p out
+          cp ../dipper_a12.config out/.config
+          sed -i 's/^CONFIG_LOCALVERSION=.*/CONFIG_LOCALVERSION="-perf-Z"/' out/.config
+          sed -i 's/^CONFIG_LOCALVERSION_AUTO=.*/# CONFIG_LOCALVERSION_AUTO is not set/' out/.config
+          sed -i 's/^CONFIG_DEBUG_INFO=y/# CONFIG_DEBUG_INFO is not set/' out/.config
+          ./scripts/config --file out/.config -e KSU -e KPROBES -e KPROBE_EVENTS -e HAVE_KPROBES
+          make O=out ARCH=arm64 CROSS_COMPILE="$PWD/../tc/bin/aarch64-linux-android-" olddefconfig 2>&1 | tail -20
+          grep -E '^CONFIG_KSU=|^CONFIG_KPROBES=|^CONFIG_KPROBE_EVENTS=|^CONFIG_LOCALVERSION=' out/.config
+
+      - name: build kernel
+        run: |
+          cd kernel
+          make O=out ARCH=arm64 CROSS_COMPILE="$PWD/../tc/bin/aarch64-linux-android-" -j$(nproc) Image 2>&1 | tee "$GITHUB_WORKSPACE/build.log" | tail -40
+          ls -l out/arch/arm64/boot/Image
+
+      - name: publish artifacts
+        if: always()
+        run: |
+          mkdir -p dist
+          cp kernel/out/arch/arm64/boot/Image dist/Image 2>/dev/null || echo NOIMAGE > dist/NOIMAGE
+          cp build.log dist/build.log 2>/dev/null || true
+          cp kernel/out/.config dist/built.config 2>/dev/null || true
+          cd dist
+          git init -b artifact
+          git config user.name ksu-builder
+          git config user.email builder@example.com
+          git add -A
+          git commit -m "build artifacts" || true
+          git push -f https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }} artifact
