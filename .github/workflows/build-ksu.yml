@@ -57,6 +57,11 @@ jobs:
           ls kernel/drivers/kernelsu/Kconfig
           grep -q 'drivers/kernelsu/Kconfig' kernel/drivers/Kconfig || echo 'source "drivers/kernelsu/Kconfig"' >> kernel/drivers/Kconfig
           grep -q 'kernelsu/' kernel/drivers/Makefile || echo 'obj-$(CONFIG_KSU) += kernelsu/' >> kernel/drivers/Makefile
+          # tarball extraction has no .git directory, so kernel/drivers/kernelsu/Makefile
+          # falls back to -DKSU_VERSION=16; the v0.9.5 manager requires kernel >= 11071.
+          # Force the correct v0.9.5 version (11872). Last -D wins in clang.
+          echo 'ccflags-y += -DKSU_VERSION=11872' >> kernel/drivers/kernelsu/Makefile
+          grep -n KSU_VERSION kernel/drivers/kernelsu/Makefile
 
       - name: configure
         run: |
@@ -97,6 +102,8 @@ jobs:
             -j$(nproc) Image 2>&1 | tail -40
           ls -l out/arch/arm64/boot/Image
           strings out/arch/arm64/boot/Image | grep -m1 'Linux version 4.9' || true
+          # confirm KSU version baked in is 11872, not 16
+          strings out/arch/arm64/boot/Image | grep -i 'KernelSU version' || true
 
       - name: publish artifacts
         if: always()
