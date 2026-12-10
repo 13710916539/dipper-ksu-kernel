@@ -7,15 +7,10 @@ on:
 permissions:
   contents: write
 
-env:
-  FULLLOG: ${{ github.workspace }}/full.log
-  CC64: ${{ github.workspace }}/tc/bin/aarch64-linux-android-
-  CC32: ${{ github.workspace }}/tc32/bin/arm-linux-androideabi-
-
 jobs:
   build:
     runs-on: ubuntu-22.04
-    timeout-minutes: 180
+    timeout-minutes: 240
     defaults:
       run:
         shell: bash
@@ -24,7 +19,6 @@ jobs:
 
       - name: deps
         run: |
-          exec > >(tee -a "$FULLLOG") 2>&1
           set -e
           sudo apt-get update -qq
           sudo apt-get install -y -qq bc bison flex libssl-dev libelf-dev build-essential python3 cpio rsync
@@ -32,8 +26,7 @@ jobs:
 
       - name: fetch sources
         run: |
-          exec > >(tee -a "$FULLLOG") 2>&1
-          set -e
+          set -eo pipefail
           curl -sSL -o k.tar.gz https://codeload.github.com/crdroidandroid/android_kernel_xiaomi_sdm845/tar.gz/refs/heads/12.1
           mkdir -p kernel && tar -xzf k.tar.gz -C kernel --strip-components=1
           curl -sSL -o ksu.tar.gz https://codeload.github.com/tiann/KernelSU/tar.gz/refs/tags/v0.9.5
@@ -42,13 +35,15 @@ jobs:
           mkdir -p tc && tar -xzf tc.tar.gz -C tc --strip-components=1
           curl -sSL -o tc32.tar.gz https://codeload.github.com/LineageOS/android_prebuilts_gcc_linux-x86_arm_arm-linux-androideabi-4.9/tar.gz/refs/heads/lineage-19.1
           mkdir -p tc32 && tar -xzf tc32.tar.gz -C tc32 --strip-components=1
-          chmod -R +x tc/bin tc32/bin || true
-          ./tc/bin/aarch64-linux-android-gcc --version | head -2 || echo COMPILER64_FAIL
-          ./tc32/bin/arm-linux-androideabi-gcc --version | head -2 || echo COMPILER32_FAIL
+          curl -sSL -o clang.tar.gz https://codeload.github.com/LineageOS/android_prebuilts_clang_kernel_linux-x86_clang-r416183b/tar.gz/refs/heads/lineage-20.0
+          mkdir -p clang && tar -xzf clang.tar.gz -C clang --strip-components=1
+          chmod -R +x tc/bin tc32/bin clang/bin || true
+          ./clang/bin/clang --version | head -2
+          ls clang/bin | head -5
+          du -sh clang
 
       - name: integrate KernelSU
         run: |
-          exec > >(tee -a "$FULLLOG") 2>&1
           set -e
           cp -a KernelSU/kernel kernel/drivers/kernelsu
           ls kernel/drivers/kernelsu/Kconfig kernel/drivers/kernelsu/Makefile
@@ -57,26 +52,35 @@ jobs:
 
       - name: configure
         run: |
-          exec > >(tee -a "$FULLLOG") 2>&1
-          set -e
+          set -eo pipefail
+          export PATH="$PWD/clang/bin:$PWD/tc/bin:$PWD/tc32/bin:$PATH"
           cd kernel
-          make O=out ARCH=arm64 CROSS_COMPILE="$CC64" CROSS_COMPILE_ARM32="$CC32" dipper_defconfig 2>&1 | tail -20
+          CC64="$GITHUB_WORKSPACE/tc/bin/aarch64-linux-android-"
+          CC32="$GITHUB_WORKSPACE/tc32/bin/arm-linux-androideabi-"
+          make O=out ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- \
+            CROSS_COMPILE="$CC64" CROSS_COMPILE_ARM32="$CC32" dipper_defconfig 2>&1 | tail -15
           ./scripts/config --file out/.config -e KSU -e KPROBES -e KPROBE_EVENTS -e HAVE_KPROBES 2>&1 | tail -5 || true
           sed -i 's/^CONFIG_LOCALVERSION=.*/CONFIG_LOCALVERSION="-perf-Z"/' out/.config || true
           sed -i 's/^CONFIG_LOCALVERSION_AUTO=.*/# CONFIG_LOCALVERSION_AUTO is not set/' out/.config || true
           sed -i 's/^CONFIG_DEBUG_INFO=y/# CONFIG_DEBUG_INFO is not set/' out/.config || true
-          make O=out ARCH=arm64 CROSS_COMPILE="$CC64" CROSS_COMPILE_ARM32="$CC32" olddefconfig 2>&1 | tail -20
+          make O=out ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- \
+            CROSS_COMPILE="$CC64" CROSS_COMPILE_ARM32="$CC32" olddefconfig 2>&1 | tail -15
           echo '=== critical symbols ==='
           grep -E '^CONFIG_(KSU|KPROBES|KPROBE_EVENTS|HAVE_KPROBES|LOCALVERSION|SMP|PREEMPT|MODVERSIONS|MODULE_UNLOAD)=' out/.config || true
-          echo '=== smoke build (vmlinux prep) ==='
-          make O=out ARCH=arm64 CROSS_COMPILE="$CC64" CROSS_COMPILE_ARM32="$CC32" prepare 2>&1 | tail -15
+          echo '=== prepare smoke test ==='
+          make O=out ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- \
+            CROSS_COMPILE="$CC64" CROSS_COMPILE_ARM32="$CC32" prepare 2>&1 | tail -20
 
       - name: build kernel
         run: |
-          exec > >(tee -a "$FULLLOG") 2>&1
           set -o pipefail
+          export PATH="$PWD/clang/bin:$PWD/tc/bin:$PWD/tc32/bin:$PATH"
           cd kernel
-          make O=out ARCH=arm64 CROSS_COMPILE="$CC64" CROSS_COMPILE_ARM32="$CC32" -j$(nproc) Image 2>&1 | tail -70
+          CC64="$GITHUB_WORKSPACE/tc/bin/aarch64-linux-android-"
+          CC32="$GITHUB_WORKSPACE/tc32/bin/arm-linux-androideabi-"
+          make O=out ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- \
+            CROSS_COMPILE="$CC64" CROSS_COMPILE_ARM32="$CC32" \
+            -j$(nproc) Image 2>&1 | tail -80
           ls -l out/arch/arm64/boot/Image
 
       - name: publish artifacts
@@ -84,7 +88,6 @@ jobs:
         run: |
           mkdir -p dist
           if [ -f kernel/out/arch/arm64/boot/Image ]; then cp kernel/out/arch/arm64/boot/Image dist/Image; else echo NOIMAGE > dist/NOIMAGE; fi
-          cp "$FULLLOG" dist/full.log 2>/dev/null || echo NOLOG > dist/full.log
           cp kernel/out/.config dist/built.config 2>/dev/null || true
           cd dist
           git init -b artifact
