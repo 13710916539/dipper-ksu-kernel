@@ -39,24 +39,19 @@ jobs:
           curl -sSL -o tc.tar.gz https://codeload.github.com/LineageOS/android_prebuilts_gcc_linux-x86_aarch64_aarch64-linux-android-4.9/tar.gz/refs/heads/lineage-19.1
           mkdir -p tc && tar -xzf tc.tar.gz -C tc --strip-components=1
           chmod -R +x tc/bin || true
-          echo '--- compiler ---'
           ./tc/bin/aarch64-linux-android-gcc --version | head -2 || echo COMPILER_FAIL
-          echo '--- defconfigs ---'
           ls kernel/arch/arm64/configs/ | grep -i dipper || echo NO_DIPPER_CONFIG
-          echo '--- ksu layout ---'
-          ls KernelSU/kernel | head -20
 
       - name: integrate KernelSU
         run: |
           exec > >(tee -a "$FULLLOG") 2>&1
           set -e
-          cd kernel
-          ln -sfn ../KernelSU/kernel drivers/kernelsu
-          echo 'source "drivers/kernelsu/Kconfig"' >> drivers/Kconfig
-          echo 'obj-$(CONFIG_KSU) += kernelsu/' >> drivers/Makefile
-          ls -l drivers/kernelsu/ | head -10
-          tail -3 drivers/Kconfig
-          tail -3 drivers/Makefile
+          cp -a KernelSU/kernel kernel/drivers/kernelsu
+          ls kernel/drivers/kernelsu/Kconfig kernel/drivers/kernelsu/Makefile
+          grep -q 'drivers/kernelsu/Kconfig' kernel/drivers/Kconfig || echo 'source "drivers/kernelsu/Kconfig"' >> kernel/drivers/Kconfig
+          grep -q 'kernelsu/' kernel/drivers/Makefile || echo 'obj-$(CONFIG_KSU) += kernelsu/' >> kernel/drivers/Makefile
+          tail -3 kernel/drivers/Kconfig
+          tail -3 kernel/drivers/Makefile
 
       - name: configure
         run: |
