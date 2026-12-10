@@ -7,6 +7,9 @@ on:
 permissions:
   contents: write
 
+env:
+  FULLLOG: ${{ github.workspace }}/full.log
+
 jobs:
   build:
     runs-on: ubuntu-22.04
@@ -19,6 +22,7 @@ jobs:
 
       - name: deps
         run: |
+          exec > >(tee -a "$FULLLOG") 2>&1
           set -e
           sudo apt-get update -qq
           sudo apt-get install -y -qq bc bison flex libssl-dev libelf-dev build-essential python3 cpio rsync
@@ -26,6 +30,7 @@ jobs:
 
       - name: fetch sources
         run: |
+          exec > >(tee -a "$FULLLOG") 2>&1
           set -e
           curl -sSL -o k.tar.gz https://codeload.github.com/crdroidandroid/android_kernel_xiaomi_sdm845/tar.gz/refs/heads/12.1
           mkdir -p kernel && tar -xzf k.tar.gz -C kernel --strip-components=1
@@ -34,40 +39,50 @@ jobs:
           curl -sSL -o tc.tar.gz https://codeload.github.com/LineageOS/android_prebuilts_gcc_linux-x86_aarch64_aarch64-linux-android-4.9/tar.gz/refs/heads/lineage-19.1
           mkdir -p tc && tar -xzf tc.tar.gz -C tc --strip-components=1
           chmod -R +x tc/bin || true
-          ./tc/bin/aarch64-linux-android-gcc --version | head -1
-          ls kernel/arch/arm64/configs/ | grep -i dipper
+          echo '--- compiler ---'
+          ./tc/bin/aarch64-linux-android-gcc --version | head -2 || echo COMPILER_FAIL
+          echo '--- defconfigs ---'
+          ls kernel/arch/arm64/configs/ | grep -i dipper || echo NO_DIPPER_CONFIG
+          echo '--- ksu layout ---'
+          ls KernelSU/kernel | head -20
 
       - name: integrate KernelSU
         run: |
+          exec > >(tee -a "$FULLLOG") 2>&1
           set -e
           cd kernel
           ln -sfn ../KernelSU/kernel drivers/kernelsu
           echo 'source "drivers/kernelsu/Kconfig"' >> drivers/Kconfig
           echo 'obj-$(CONFIG_KSU) += kernelsu/' >> drivers/Makefile
-          tail -2 drivers/Kconfig; tail -2 drivers/Makefile
+          ls -l drivers/kernelsu/ | head -10
+          tail -3 drivers/Kconfig
+          tail -3 drivers/Makefile
 
       - name: configure
         run: |
+          exec > >(tee -a "$FULLLOG") 2>&1
           set -e
           cd kernel
           export CROSS_COMPILE="$PWD/../tc/bin/aarch64-linux-android-"
-          make O=out ARCH=arm64 "$CROSS_COMPILE" dipper_defconfig 2>&1 | tail -5
-          ./scripts/config --file out/.config \
-            -e KSU -e KPROBES -e HAVE_KPROBES -e KPROBE_EVENTS \
-            -e MODULES -d MODULE_SIG -d MODULE_SIG_FORCE
-          sed -i 's/^CONFIG_LOCALVERSION=.*/CONFIG_LOCALVERSION="-perf-Z"/' out/.config
-          sed -i 's/^CONFIG_LOCALVERSION_AUTO=.*/# CONFIG_LOCALVERSION_AUTO is not set/' out/.config
-          sed -i 's/^CONFIG_DEBUG_INFO=y/# CONFIG_DEBUG_INFO is not set/' out/.config
-          make O=out ARCH=arm64 CROSS_COMPILE="$CROSS_COMPILE" olddefconfig 2>&1 | tail -10
-          echo '--- critical ---'
+          echo '=== make dipper_defconfig ==='
+          make O=out ARCH=arm64 CROSS_COMPILE="$CROSS_COMPILE" dipper_defconfig 2>&1 | tail -30
+          echo '=== scripts/config ==='
+          ./scripts/config --file out/.config -e KSU -e KPROBES -e KPROBE_EVENTS -e HAVE_KPROBES 2>&1 | tail -10 || echo SCRIPTS_CONFIG_WARN
+          sed -i 's/^CONFIG_LOCALVERSION=.*/CONFIG_LOCALVERSION="-perf-Z"/' out/.config || true
+          sed -i 's/^CONFIG_LOCALVERSION_AUTO=.*/# CONFIG_LOCALVERSION_AUTO is not set/' out/.config || true
+          sed -i 's/^CONFIG_DEBUG_INFO=y/# CONFIG_DEBUG_INFO is not set/' out/.config || true
+          echo '=== olddefconfig ==='
+          make O=out ARCH=arm64 CROSS_COMPILE="$CROSS_COMPILE" olddefconfig 2>&1 | tail -30
+          echo '=== critical symbols ==='
           grep -E '^CONFIG_(KSU|KPROBES|KPROBE_EVENTS|HAVE_KPROBES|LOCALVERSION|SMP|PREEMPT|MODVERSIONS|MODULE_UNLOAD)=' out/.config || true
 
       - name: build kernel
         run: |
+          exec > >(tee -a "$FULLLOG") 2>&1
           set -o pipefail
           cd kernel
           export CROSS_COMPILE="$PWD/../tc/bin/aarch64-linux-android-"
-          make O=out ARCH=arm64 CROSS_COMPILE="$CROSS_COMPILE" -j$(nproc) Image 2>&1 | tee "$GITHUB_WORKSPACE/build.log" | tail -40
+          make O=out ARCH=arm64 CROSS_COMPILE="$CROSS_COMPILE" -j$(nproc) Image 2>&1 | tail -60
           ls -l out/arch/arm64/boot/Image
 
       - name: publish artifacts
@@ -75,7 +90,7 @@ jobs:
         run: |
           mkdir -p dist
           if [ -f kernel/out/arch/arm64/boot/Image ]; then cp kernel/out/arch/arm64/boot/Image dist/Image; else echo NOIMAGE > dist/NOIMAGE; fi
-          cp build.log dist/build.log 2>/dev/null || true
+          cp "$FULLLOG" dist/full.log 2>/dev/null || echo NOLOG > dist/full.log
           cp kernel/out/.config dist/built.config 2>/dev/null || true
           cd dist
           git init -b artifact
