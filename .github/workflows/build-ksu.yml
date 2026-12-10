@@ -11,11 +11,15 @@ jobs:
   build:
     runs-on: ubuntu-22.04
     timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
 
       - name: deps
         run: |
+          set -e
           sudo apt-get update -qq
           sudo apt-get install -y -qq bc bison flex libssl-dev libelf-dev build-essential python3 cpio rsync
           nproc
@@ -29,7 +33,9 @@ jobs:
           mkdir -p KernelSU && tar -xzf ksu.tar.gz -C KernelSU --strip-components=1
           curl -sSL -o tc.tar.gz https://codeload.github.com/LineageOS/android_prebuilts_gcc_linux-x86_aarch64_aarch64-linux-android-4.9/tar.gz/refs/heads/lineage-19.1
           mkdir -p tc && tar -xzf tc.tar.gz -C tc --strip-components=1
+          chmod -R +x tc/bin || true
           ./tc/bin/aarch64-linux-android-gcc --version | head -1
+          ls kernel/arch/arm64/configs/ | grep -i dipper
 
       - name: integrate KernelSU
         run: |
@@ -38,31 +44,37 @@ jobs:
           ln -sfn ../KernelSU/kernel drivers/kernelsu
           echo 'source "drivers/kernelsu/Kconfig"' >> drivers/Kconfig
           echo 'obj-$(CONFIG_KSU) += kernelsu/' >> drivers/Makefile
+          tail -2 drivers/Kconfig; tail -2 drivers/Makefile
 
       - name: configure
         run: |
           set -e
           cd kernel
-          mkdir -p out
-          cp ../dipper_a12.config out/.config
+          export CROSS_COMPILE="$PWD/../tc/bin/aarch64-linux-android-"
+          make O=out ARCH=arm64 "$CROSS_COMPILE" dipper_defconfig 2>&1 | tail -5
+          ./scripts/config --file out/.config \
+            -e KSU -e KPROBES -e HAVE_KPROBES -e KPROBE_EVENTS \
+            -e MODULES -d MODULE_SIG -d MODULE_SIG_FORCE
           sed -i 's/^CONFIG_LOCALVERSION=.*/CONFIG_LOCALVERSION="-perf-Z"/' out/.config
           sed -i 's/^CONFIG_LOCALVERSION_AUTO=.*/# CONFIG_LOCALVERSION_AUTO is not set/' out/.config
           sed -i 's/^CONFIG_DEBUG_INFO=y/# CONFIG_DEBUG_INFO is not set/' out/.config
-          ./scripts/config --file out/.config -e KSU -e KPROBES -e KPROBE_EVENTS -e HAVE_KPROBES
-          make O=out ARCH=arm64 CROSS_COMPILE="$PWD/../tc/bin/aarch64-linux-android-" olddefconfig 2>&1 | tail -20
-          grep -E '^CONFIG_KSU=|^CONFIG_KPROBES=|^CONFIG_KPROBE_EVENTS=|^CONFIG_LOCALVERSION=' out/.config
+          make O=out ARCH=arm64 CROSS_COMPILE="$CROSS_COMPILE" olddefconfig 2>&1 | tail -10
+          echo '--- critical ---'
+          grep -E '^CONFIG_(KSU|KPROBES|KPROBE_EVENTS|HAVE_KPROBES|LOCALVERSION|SMP|PREEMPT|MODVERSIONS|MODULE_UNLOAD)=' out/.config || true
 
       - name: build kernel
         run: |
+          set -o pipefail
           cd kernel
-          make O=out ARCH=arm64 CROSS_COMPILE="$PWD/../tc/bin/aarch64-linux-android-" -j$(nproc) Image 2>&1 | tee "$GITHUB_WORKSPACE/build.log" | tail -40
+          export CROSS_COMPILE="$PWD/../tc/bin/aarch64-linux-android-"
+          make O=out ARCH=arm64 CROSS_COMPILE="$CROSS_COMPILE" -j$(nproc) Image 2>&1 | tee "$GITHUB_WORKSPACE/build.log" | tail -40
           ls -l out/arch/arm64/boot/Image
 
       - name: publish artifacts
         if: always()
         run: |
           mkdir -p dist
-          cp kernel/out/arch/arm64/boot/Image dist/Image 2>/dev/null || echo NOIMAGE > dist/NOIMAGE
+          if [ -f kernel/out/arch/arm64/boot/Image ]; then cp kernel/out/arch/arm64/boot/Image dist/Image; else echo NOIMAGE > dist/NOIMAGE; fi
           cp build.log dist/build.log 2>/dev/null || true
           cp kernel/out/.config dist/built.config 2>/dev/null || true
           cd dist
