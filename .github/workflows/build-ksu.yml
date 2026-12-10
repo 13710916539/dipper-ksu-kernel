@@ -15,6 +15,9 @@ jobs:
   build:
     runs-on: ubuntu-22.04
     timeout-minutes: 240
+    env:
+      # Set to "1" to build WITHOUT KernelSU (boot diagnosis baseline)
+      DISABLE_KSU: "1"
     defaults:
       run:
         shell: bash
@@ -71,11 +74,15 @@ jobs:
           scripts/kconfig/merge_config.sh -O out -m out/.config "$GITHUB_WORKSPACE/fixups.config" 2>&1 | tail -25
           echo '=== apply device-config corrections ==='
           scripts/kconfig/merge_config.sh -O out -m out/.config "$GITHUB_WORKSPACE/corrections.config" 2>&1 | tail -60
+          if [ -n "${DISABLE_KSU:-}" ]; then
+            sed -i 's/^CONFIG_KSU=y$/# CONFIG_KSU is not set/' out/.config
+            echo '=== KSU DISABLED (boot baseline test) ==='
+          fi
           sed -i 's/^CONFIG_DEBUG_INFO=y/# CONFIG_DEBUG_INFO is not set/' out/.config || true
           $M olddefconfig 2>&1 | tail -5
           echo '=== critical symbols ==='
           grep -E '^CONFIG_(KSU|KPROBES|KPROBE_EVENTS|LOCALVERSION|SMP|PREEMPT|MODVERSIONS|MODULE_UNLOAD|PSTORE|PSTORE_RAM|MEMCG|PSI|COMPAT_VDSO|MSM_ULTRASOUND|SND_SOC_QDSP6V2|QCA_CLD_WLAN)=' out/.config || true
-          grep -E '^# CONFIG_(MODULE_SIG_FORCE|OKL4_GUEST|PANIC_ON_SSR_NOTIF_TIMEOUT|SETUP_SSR_NOTIF_TIMEOUTS) is not set' out/.config || true
+          grep -E '^# CONFIG_(MODULE_SIG_FORCE|OKL4_GUEST|PANIC_ON_SSR_NOTIF_TIMEOUT|SETUP_SSR_NOTIF_TIMEOUTS|KSU) is not set' out/.config || true
 
       - name: build kernel
         run: |
